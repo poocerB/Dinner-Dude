@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f5f9f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dinner Dude">
+  <meta name="application-name" content="Dinner Dude">
+  <title>Dinner Dude</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 16px; line-height: 1.35; max-width: 980px; }
+    h1 { margin-bottom: 4px; }
+    button, select, input, textarea { font-size: 16px; margin: 4px 0; }
+    button { padding: 6px 10px; cursor: pointer; }
+    textarea { width: 100%; box-sizing: border-box; }
+    input { width: 100%; box-sizing: border-box; max-width: 360px; }
+    input[type="checkbox"] { width: auto; max-width: none; }
+    select { max-width: 100%; }
+    .topNav { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .topNav button { margin: 0; }
+    .screen { display: none; border: 1px solid #999; padding: 12px; margin-top: 12px; }
+    .screen.active { display: block; }
+    .slot { border: 1px solid #bbb; padding: 10px; margin: 10px 0; }
+    .slot h3 { margin: 0 0 6px 0; }
+    ul { margin-top: 6px; }
+    .small { color: #555; font-size: 14px; }
+    .warning { color: #8a4b00; }
+    .success { color: #146c2e; }
+    .weekBox { border: 1px solid #bbb; padding: 10px; margin: 10px 0; }
+    .storeItem, .shoppingItem { border-bottom: 1px solid #ddd; padding: 6px 0; }
+    .ingredientLine { margin: 4px 0; }
+    .missing { color: #777; }
+    .onShoppingList { color: #b05a00; }
+    .shoppingBox { outline: 2px solid orange; outline-offset: 2px; }
+    .notesInput { max-width: 100%; }
+    .storageBox { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+    .mono { font-family: Consolas, Menlo, monospace; }
+    pre { white-space: pre-wrap; }
+    @media print {
+      body > h1, body > p, .topNav, .noPrint { display: none !important; }
+      .screen { border: 0; padding: 0; margin: 0; }
+      #bankScreen, #plannerScreen, #storeScreen, #storageScreen { display: none !important; }
+      #shoppingScreen { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Dinner Dude</h1>
+  <p class="small">Bare bones test app: Meal Bank, saved weekly Planner, Food Store, Shopping List, and local backup. Data saves in this browser using localStorage.</p>
+
+  <div class="topNav noPrint">
+    <button onclick="showScreen('planner')">Planner</button>
+    <button onclick="showScreen('bank')">Meal Bank</button>
+    <button onclick="showScreen('store')">Food Store</button>
+    <button onclick="showScreen('shopping')">Shopping List</button>
+    <button onclick="showScreen('storage')">Storage / GitHub</button>
+  </div>
+
+  <section id="plannerScreen" class="screen active">
+    <h2 id="plannerTitle">Planner</h2>
+    <p class="small">Select a saved week, or create a new week from a start date. Each week stores its own 7 meal slots and notes.</p>
+
+    <div class="weekBox">
+      <label for="weekSelect">Choose week</label><br>
+      <select id="weekSelect"></select>
+
+      <p></p>
+
+      <label for="newWeekStartDate">New week start date</label><br>
+      <input id="newWeekStartDate" type="date">
+      <br>
+      <button id="createWeekButton">Create / choose week</button>
+      <button id="deleteWeekButton">Delete this week</button>
+      <p id="weekMessage" class="small"></p>
+    </div>
+
+    <div id="plannerSlots"></div>
+
+    <button id="clearPlannerButton">Clear this week</button>
+
+    <h3>Planner summary</h3>
+    <pre id="plannerSummary"></pre>
+  </section>
+
+  <section id="bankScreen" class="screen">
+    <h2>Meal Bank</h2>
+    <p id="mealCount" class="small"></p>
+
+    <label for="mealSelect">Choose existing meal</label><br>
+    <select id="mealSelect"></select>
+
+    <p></p>
+
+    <label for="mealName">Meal name</label><br>
+    <input id="mealName" placeholder="Example: Spaghetti meatballs">
+
+    <p></p>
+
+    <label for="mealIngredients">Ingredients - one per line, or comma separated</label><br>
+    <textarea id="mealIngredients" rows="9" placeholder="Example:&#10;Spaghetti&#10;Meatballs&#10;Sauce&#10;Garlic bread"></textarea>
+
+    <p></p>
+
+    <button id="saveMealButton">Add / update meal</button>
+    <button id="newMealButton">New blank meal</button>
+    <button id="deleteMealButton">Delete selected meal</button>
+    <button id="resetMealsButton">Reset to starter bank</button>
+
+    <p id="bankMessage" class="small"></p>
+  </section>
+
+  <section id="storeScreen" class="screen">
+    <h2>Food Store</h2>
+    <p class="small">Starter store is randomly filled with about 50% of all ingredients from the Meal Bank. Tick boxes in the Planner also update this list.</p>
+    <p id="storeCount" class="small"></p>
+
+    <label for="storeInput">Add ingredient to Food Store</label><br>
+    <input id="storeInput" placeholder="Example: Pasta">
+    <br>
+    <button id="addStoreItemButton">Add item</button>
+    <button id="randomStoreButton">Randomly fill 50%</button>
+    <button id="clearStoreButton">Clear Food Store</button>
+    <p id="storeMessage" class="small"></p>
+
+    <h3>Items currently in store</h3>
+    <div id="storeList"></div>
+  </section>
+
+  <section id="shoppingScreen" class="screen">
+    <h2>Shopping List</h2>
+    <p class="small noPrint">Items can be added manually here, or imported from missing ingredients in the Planner.</p>
+
+    <div class="noPrint">
+      <label for="shoppingInput">Add shopping item</label><br>
+      <textarea id="shoppingInput" rows="3" placeholder="Example: Pasta&#10;Milk&#10;Chicken"></textarea>
+      <br>
+      <button id="addShoppingItemButton">Add item(s)</button>
+      <button id="clearShoppingButton">Clear shopping list</button>
+      <button id="printShoppingButton">Print list</button>
+      <button id="shareShoppingButton">Share list</button>
+      <button id="whatsappShoppingButton">WhatsApp</button>
+      <button id="smsShoppingButton">Text message</button>
+      <p id="shoppingMessage" class="small"></p>
+    </div>
+
+    <h3>Items to buy</h3>
+    <div id="shoppingList"></div>
+  </section>
+
+  <section id="storageScreen" class="screen">
+    <h2>Storage / GitHub</h2>
+    <p class="small">Dinner Dude uses browser localStorage. That means GitHub Pages can host the app as a plain static file, and your data stays on the device/browser, not in GitHub.</p>
+
+    <div class="storageBox">
+      <h3>Storage status</h3>
+      <pre id="storageSummary"></pre>
+      <button id="refreshStorageButton">Refresh status</button>
+    </div>
+
+    <div class="storageBox">
+      <h3>Backup / restore</h3>
+      <button id="exportBackupButton">Export Dinner Dude backup</button>
+      <p class="small">This downloads a JSON backup of meals, weeks, food store and shopping list.</p>
+
+      <label for="importBackupInput">Import backup file</label><br>
+      <input id="importBackupInput" type="file" accept="application/json,.json">
+      <button id="importBackupButton">Import selected backup</button>
+      <p id="backupMessage" class="small"></p>
+    </div>
+
+    <div class="storageBox">
+      <h3>GitHub Pages upload</h3>
+      <p>Upload this file to the GitHub Pages repository as <strong>index.html</strong>. No build step, no database, no server code.</p>
+      <p class="small">Because data is saved in localStorage, updating the HTML on GitHub Pages should not wipe the user’s saved meals/weeks on the same browser and same GitHub Pages address. Use Export Backup before major changes anyway.</p>
+      <p class="small mono">Recommended repository file: index.html</p>
+    </div>
+
+    <div class="storageBox">
+      <h3>Danger zone</h3>
+      <button id="wipeDinnerDudeButton">Wipe Dinner Dude data on this browser</button>
+      <p class="small warning">This only deletes Dinner Dude localStorage keys on this browser. It does not affect GitHub.</p>
+    </div>
+  </section>
+
+<script>
+const APP_NAME = 'Dinner Dude';
+const APP_VERSION = '0.4-storage-github';
+const STORAGE_PREFIX = 'dinnerDude.';
+const MEALS_KEY = STORAGE_PREFIX + 'meals.v1';
+const WEEKS_KEY = STORAGE_PREFIX + 'weeks.v1';
+const CURRENT_WEEK_KEY = STORAGE_PREFIX + 'currentWeek.v1';
+const FOOD_STORE_KEY = STORAGE_PREFIX + 'foodStore.v1';
+const SHOPPING_LIST_KEY = STORAGE_PREFIX + 'shoppingList.v1';
+const STORAGE_VERSION_KEY = STORAGE_PREFIX + 'storageVersion';
+
+const OLD_KEYS = {
+  meals: 'mealPlannerGoal1.meals.v1',
+  weeks: 'mealPlannerGoal1.weeks.v1',
+  currentWeek: 'mealPlannerGoal1.currentWeek.v1',
+  foodStore: 'mealPlannerGoal2.foodStore.v1',
+  shoppingList: 'mealPlannerGoal3.shoppingList.v1'
+};
+
+const STARTER_MEALS = [
+  { name: 'Chicken caesar salad', ingredients: ['Chicken', 'Bacon', 'Wild rice', 'Mixed salad bag', 'Caesar sauce', 'Croutons', 'Spring onion', 'Cucumber', 'Sweetcorn', 'Bacon bits'] },
+  { name: 'Teriyaki', ingredients: ['Dark soy sauce', 'Light soy sauce', 'Chicken or beef or pork belly', 'Honey', 'Garlic', 'Onion', 'Rice'] },
+  { name: 'Garlic pasta', ingredients: ['Salted butter', 'Garlic', 'Chicken broth', 'Milk', 'Pasta', 'Bacon or chicken or other meat'] },
+  { name: 'Bolognese', ingredients: ['Pasta', 'Bolognese sauce', 'Mince', 'Ketchup'] },
+  { name: 'Meatballs', ingredients: ['Pasta', 'Bolognese sauce', 'Frozen meatballs', 'Ketchup', 'Meatballs', 'Tin tomatoes', 'Peppers', 'Onions', 'Veg stock'] },
+  { name: 'Carbonara home made', ingredients: ['Flour', 'Salted butter', 'Milk', 'Pasta', 'Bacon or chicken'] },
+  { name: 'Carbonara from sauce', ingredients: ['Pasta', 'White sauce', 'Bacon or chicken'] },
+  { name: 'Fry up', ingredients: ['Toast', 'Hashbrowns', 'Butter', 'Egg', 'Bacon', 'Beans', 'Sausages'] },
+  { name: 'Jacket potato', ingredients: ['Jacket potato', 'Gravy granules', 'Butter', 'Beans'] },
+  { name: 'Noodles stir fry', ingredients: ['Stir fry sauce', 'Dry noodles', 'Crunchy stir fry', 'Pork belly or meat'] },
+  { name: 'Rice stir fry', ingredients: ['Stir fry sauce', 'Rice', 'Crunchy stir fry', 'Pork belly or meat'] },
+  { name: 'Chicken burger', ingredients: ['Buns', 'Chicken burger', 'Mayo', 'Lettuce', 'Bacon', 'Onions', 'Chips'] },
+  { name: 'Beef burger', ingredients: ['Buns', 'Beef burger', 'Ketchup', 'Lettuce', 'Onions', 'Chips', 'Cheese slices'] },
+  { name: 'Chicken kiev', ingredients: ['Chicken Kiev', 'Chips', 'Mixed veg'] },
+  { name: 'Chicken pie', ingredients: ['Chicken pie', 'Chips', 'Mixed veg'] },
+  { name: 'Duck with pancake', ingredients: ['Duck with pancakes', 'Cucumber', 'Spring onion'] },
+  { name: 'Pasta and sausages', ingredients: ['Pasta', 'Pasta sauce', 'Sausages'] },
+  { name: 'Sausage and mash', ingredients: ['Sausages', 'Mashed potato', 'Red potatoes', 'Mixed veg'] },
+  { name: 'Arrabiata', ingredients: ['Pasta', 'Peppers', 'Onions', 'Garlic', 'Chilli flakes', 'Honey', 'Tin tomatoes x2', 'Spinach frozen'] },
+  { name: 'Veggie pasta', ingredients: ['Pasta', 'Peppers', 'Onions', 'Mushrooms', 'Garlic', 'Veg stock', 'Bouillon', 'Tin of tomatoes'] },
+  { name: 'Shepherds pie', ingredients: ['Lamb mince', 'Tin spaghetti', 'Onion', 'Carrot', 'Red potatoes', 'Butter for mash', 'Gravy mix', 'Cornflour', 'Bisto', 'Oxo cube'] },
+  { name: 'Lasagne', ingredients: ['Fresh pasta', 'Beef mince', 'Onions', 'Red wine', 'Marjoram', 'Cream', 'Ketchup', 'White lasagne sauce', 'Cheese', 'Nutmeg'] },
+  { name: 'Chilli', ingredients: ['Rice or wraps', 'Beef mince', 'Chilli powder', 'Tin tomatoes', 'Peppers', 'Mushrooms', 'Onions', 'Red kidney beans', 'Mayo', 'Coleslaw'] },
+  { name: 'Beef steak tournedos', ingredients: ['Good steaks', 'Dijon mustard', 'Butter', 'Brandy', 'Demerara sugar', 'Chips', 'Peas'] },
+  { name: 'Sweet and sour chicken', ingredients: ['Rice', 'Chicken', 'Sweet sour sauce', 'Extra peppers', 'Prawn crackers'] },
+  { name: 'Aldi salmon with sauce', ingredients: ['Aldi salmon with sauce', 'Chips', 'Peas'] },
+  { name: 'Risotto', ingredients: ['Risotto rice', 'Bacon', 'Chicken', 'Sweetcorn', 'Peppers', 'Mushrooms'] },
+  { name: 'Cracked black pepper fish', ingredients: ['Cracked black pepper fish', 'Chips', 'Peas'] },
+  { name: 'Chicken and bacon pies', ingredients: ['Chicken', 'Bacon', 'Sweetcorn', 'White sauce', 'Pastry', 'Puff pastry', 'Shortcrust pastry'] },
+  { name: 'Beef stew', ingredients: ['Diced beef', 'Carrots', 'Onions', 'Parsnips', 'Mushrooms', 'Gravy mix', 'Cornflour', 'Bisto', 'Oxo cube'] },
+  { name: 'Dumplings', ingredients: ['Suet', 'Flour'] },
+  { name: 'Enchiladas', ingredients: ['Chicken', 'Fajitas mix', 'Peppers', 'Onions', 'Salsa x2', 'Cheese'] },
+  { name: 'Chicken cobbler', ingredients: ['Chicken', 'Bacon', 'Onion', 'Mushroom', 'Sweetcorn', 'Bouillon', 'White sauce', 'Scones', 'Flour', 'Butter', 'Margarine', 'Rosemary'] },
+  { name: 'Fajitas', ingredients: ['Chicken', 'Fajitas mix', 'Onion', 'Peppers', 'Wraps'] },
+  { name: 'Toad in the hole', ingredients: ['Sausages', 'Yorkshire pudding mix', 'Oil'] },
+  { name: 'Sausage casserole', ingredients: ['Sauce mix', 'Bangers', 'Mash', 'Onions'] },
+  { name: 'Salad', ingredients: ['Corned beef', 'Cold chicken', 'Egg', 'Sweetcorn', 'Milano salami', 'Coleslaw', 'Lettuce', 'Cucumber', 'Spring onion', 'Tomato'] },
+  { name: 'Spaghetti de maison', ingredients: ['Leftovers'] }
+];
+
+let meals;
+let foodStore;
+let shoppingList;
+let weeks;
+let currentWeekId;
+
+function boot() {
+  migrateOldMealPlannerData();
+  localStorage.setItem(STORAGE_VERSION_KEY, APP_VERSION);
+  meals = loadMeals();
+  weeks = loadWeeks();
+  currentWeekId = loadCurrentWeekId();
+  foodStore = loadFoodStore();
+  shoppingList = loadShoppingList();
+  bindEvents();
+  renderMealBank();
+  renderFoodStore();
+  renderShoppingList();
+  renderPlanner();
+  renderStorageSummary();
+}
+
+function safeParse(json, fallback) {
+  try {
+    const parsed = JSON.parse(json);
+    return parsed == null ? fallback : parsed;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function loadJSON(key, fallback) {
+  const saved = localStorage.getItem(key);
+  if (!saved) return fallback;
+  return safeParse(saved, fallback);
+}
+
+function saveJSON(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function migrateOldMealPlannerData() {
+  const pairs = [
+    [OLD_KEYS.meals, MEALS_KEY],
+    [OLD_KEYS.weeks, WEEKS_KEY],
+    [OLD_KEYS.currentWeek, CURRENT_WEEK_KEY],
+    [OLD_KEYS.foodStore, FOOD_STORE_KEY],
+    [OLD_KEYS.shoppingList, SHOPPING_LIST_KEY]
+  ];
+  pairs.forEach(([oldKey, newKey]) => {
+    if (!localStorage.getItem(newKey) && localStorage.getItem(oldKey)) {
+      localStorage.setItem(newKey, localStorage.getItem(oldKey));
+    }
+  });
+}
+
+function showScreen(screenName) {
+  document.getElementById('bankScreen').classList.toggle('active', screenName === 'bank');
+  document.getElementById('plannerScreen').classList.toggle('active', screenName === 'planner');
+  document.getElementById('storeScreen').classList.toggle('active', screenName === 'store');
+  document.getElementById('shoppingScreen').classList.toggle('active', screenName === 'shopping');
+  document.getElementById('storageScreen').classList.toggle('active', screenName === 'storage');
+  if (screenName === 'storage') renderStorageSummary();
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function emptySlots() {
+  return Array.from({ length: 7 }, () => ({ mealName: '', ingredients: [], notes: '' }));
+}
+
+function loadMeals() {
+  const loaded = loadJSON(MEALS_KEY, null);
+  if (Array.isArray(loaded) && loaded.length) return loaded;
+  saveJSON(MEALS_KEY, STARTER_MEALS);
+  return clone(STARTER_MEALS);
+}
+
+function saveMeals() {
+  meals.sort((a, b) => a.name.localeCompare(b.name));
+  saveJSON(MEALS_KEY, meals);
+  renderStorageSummary();
+}
+
+function normaliseIngredient(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function displayIngredient(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function allMealIngredients() {
+  const map = new Map();
+  meals.forEach(meal => {
+    (meal.ingredients || []).forEach(item => {
+      const clean = displayIngredient(item);
+      const key = normaliseIngredient(clean);
+      if (clean && !map.has(key)) map.set(key, clean);
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+}
+
+function randomHalfOfIngredients() {
+  const ingredients = allMealIngredients();
+  const shuffled = ingredients.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, Math.round(shuffled.length / 2)).sort((a, b) => a.localeCompare(b));
+}
+
+function cleanFoodStore(items) {
+  const map = new Map();
+  (items || []).forEach(item => {
+    const clean = displayIngredient(item);
+    const key = normaliseIngredient(clean);
+    if (clean && !map.has(key)) map.set(key, clean);
+  });
+  return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+}
+
+function loadFoodStore() {
+  const loaded = loadJSON(FOOD_STORE_KEY, null);
+  if (Array.isArray(loaded)) return cleanFoodStore(loaded);
+  const starterStore = randomHalfOfIngredients();
+  saveJSON(FOOD_STORE_KEY, starterStore);
+  return starterStore;
+}
+
+function saveFoodStore() {
+  foodStore = cleanFoodStore(foodStore);
+  saveJSON(FOOD_STORE_KEY, foodStore);
+  renderStorageSummary();
+}
+
+function foodStoreHas(ingredient) {
+  const key = normaliseIngredient(ingredient);
+  return foodStore.some(item => normaliseIngredient(item) === key);
+}
+
+function addFoodStoreItem(item) {
+  const clean = displayIngredient(item);
+  if (!clean) return false;
+  if (!foodStoreHas(clean)) foodStore.push(clean);
+  saveFoodStore();
+  return true;
+}
+
+function removeFoodStoreItem(item) {
+  const key = normaliseIngredient(item);
+  foodStore = foodStore.filter(existing => normaliseIngredient(existing) !== key);
+  saveFoodStore();
+}
+
+function cleanShoppingList(items) {
+  const map = new Map();
+  (items || []).forEach(item => {
+    const clean = displayIngredient(item);
+    const key = normaliseIngredient(clean);
+    if (clean && !map.has(key)) map.set(key, clean);
+  });
+  return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+}
+
+function loadShoppingList() {
+  const loaded = loadJSON(SHOPPING_LIST_KEY, null);
+  if (Array.isArray(loaded)) return cleanShoppingList(loaded);
+  return [];
+}
+
+function saveShoppingList() {
+  shoppingList = cleanShoppingList(shoppingList);
+  saveJSON(SHOPPING_LIST_KEY, shoppingList);
+  renderStorageSummary();
+}
+
+function shoppingListHas(item) {
+  const key = normaliseIngredient(item);
+  return shoppingList.some(existing => normaliseIngredient(existing) === key);
+}
+
+function addShoppingItem(item) {
+  const clean = displayIngredient(item);
+  if (!clean) return false;
+  if (!shoppingListHas(clean)) shoppingList.push(clean);
+  saveShoppingList();
+  return true;
+}
+
+function addManyShoppingItems(items) {
+  let added = 0;
+  (items || []).forEach(item => {
+    const before = shoppingList.length;
+    addShoppingItem(item);
+    if (shoppingList.length > before) added++;
+  });
+  saveShoppingList();
+  return added;
+}
+
+function removeShoppingItem(item) {
+  const key = normaliseIngredient(item);
+  shoppingList = shoppingList.filter(existing => normaliseIngredient(existing) !== key);
+  saveShoppingList();
+}
+
+function shoppingListText() {
+  if (!shoppingList.length) return 'Dinner Dude shopping list is empty.';
+  return 'Dinner Dude shopping list\n\n' + shoppingList.map(item => '- ' + item).join('\n');
+}
+
+function renderShoppingList() {
+  const list = document.getElementById('shoppingList');
+  list.innerHTML = '';
+
+  if (!shoppingList.length) {
+    list.textContent = 'Shopping list is empty.';
+    return;
+  }
+
+  shoppingList.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'shoppingItem';
+
+    const name = document.createElement('span');
+    name.textContent = item + ' ';
+    row.appendChild(name);
+
+    const removeButton = document.createElement('button');
+    removeButton.className = 'noPrint';
+    removeButton.textContent = 'Remove';
+    removeButton.addEventListener('click', () => {
+      removeShoppingItem(item);
+      setShoppingMessage('Removed: ' + item);
+      renderShoppingList();
+      renderPlanner();
+    });
+    row.appendChild(removeButton);
+
+    list.appendChild(row);
+  });
+}
+
+function addShoppingFromInput() {
+  const input = document.getElementById('shoppingInput');
+  const items = splitIngredients(input.value);
+  if (!items.length) {
+    setShoppingMessage('Enter at least one item first.');
+    return;
+  }
+  const added = addManyShoppingItems(items);
+  input.value = '';
+  setShoppingMessage(added + ' item(s) added.');
+  renderShoppingList();
+  renderPlanner();
+}
+
+function clearShoppingList() {
+  if (!confirm('Clear all shopping list items?')) return;
+  shoppingList = [];
+  saveShoppingList();
+  setShoppingMessage('Shopping list cleared.');
+  renderShoppingList();
+  renderPlanner();
+}
+
+function printShoppingList() {
+  showScreen('shopping');
+  window.print();
+}
+
+async function shareShoppingList() {
+  const text = shoppingListText();
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Dinner Dude Shopping List', text });
+      setShoppingMessage('Share opened.');
+      return;
+    } catch (err) {
+      setShoppingMessage('Share cancelled or not available.');
+      return;
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(text);
+    setShoppingMessage('Sharing is not available in this browser, so the list was copied instead.');
+  } catch (err) {
+    setShoppingMessage('Sharing is not available in this browser. Copy the list manually.');
+  }
+}
+
+function whatsappShoppingList() {
+  const text = encodeURIComponent(shoppingListText());
+  window.open('https://wa.me/?text=' + text, '_blank');
+}
+
+function smsShoppingList() {
+  const text = encodeURIComponent(shoppingListText());
+  window.location.href = 'sms:?&body=' + text;
+}
+
+function addMissingForSlot(slotIndex) {
+  const slot = getCurrentSlots()[slotIndex];
+  if (!slot || !slot.ingredients || !slot.ingredients.length) {
+    setWeekMessage('Choose a meal first.');
+    return;
+  }
+
+  const missing = slot.ingredients.filter(ingredient => !foodStoreHas(ingredient));
+  if (!missing.length) {
+    setWeekMessage('No missing ingredients for this slot.');
+    return;
+  }
+
+  const added = addManyShoppingItems(missing);
+  setWeekMessage('Added ' + added + ' missing item(s) to Shopping List for ' + (slot.mealName || 'this slot') + '.');
+  renderShoppingList();
+  renderPlanner();
+}
+
+function renderFoodStore() {
+  const count = foodStore.length;
+  const allCount = allMealIngredients().length;
+  document.getElementById('storeCount').textContent = count + ' items in Food Store. Meal Bank has ' + allCount + ' unique ingredients.';
+
+  const list = document.getElementById('storeList');
+  list.innerHTML = '';
+
+  if (!foodStore.length) {
+    list.textContent = 'Food Store is empty.';
+    return;
+  }
+
+  foodStore.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'storeItem';
+
+    const name = document.createElement('span');
+    name.textContent = item + ' ';
+    row.appendChild(name);
+
+    const removeButton = document.createElement('button');
+    removeButton.textContent = 'Remove';
+    removeButton.addEventListener('click', () => {
+      removeFoodStoreItem(item);
+      setStoreMessage('Removed: ' + item);
+      renderFoodStore();
+      renderPlanner();
+    });
+    row.appendChild(removeButton);
+
+    list.appendChild(row);
+  });
+}
+
+function addFoodStoreFromInput() {
+  const input = document.getElementById('storeInput');
+  const item = input.value;
+  if (!displayIngredient(item)) {
+    setStoreMessage('Enter an ingredient first.');
+    return;
+  }
+  addFoodStoreItem(item);
+  setStoreMessage('Added: ' + displayIngredient(item));
+  input.value = '';
+  renderFoodStore();
+  renderShoppingList();
+  renderPlanner();
+}
+
+function randomiseFoodStore() {
+  if (!confirm('Replace the current Food Store with a random 50% selection from the Meal Bank ingredients?')) return;
+  foodStore = randomHalfOfIngredients();
+  saveFoodStore();
+  setStoreMessage('Food Store randomly filled with about 50% of ingredients.');
+  renderFoodStore();
+  renderPlanner();
+}
+
+function clearFoodStore() {
+  if (!confirm('Clear all Food Store items?')) return;
+  foodStore = [];
+  saveFoodStore();
+  setStoreMessage('Food Store cleared.');
+  renderFoodStore();
+  renderPlanner();
+}
+
+function loadWeeks() {
+  const loaded = loadJSON(WEEKS_KEY, null);
+  if (Array.isArray(loaded) && loaded.length) {
+    loaded.forEach(fixWeek);
+    return loaded;
+  }
+
+  const today = todayISO();
+  const starterWeek = { id: today, startDate: today, slots: emptySlots() };
+  saveJSON(WEEKS_KEY, [starterWeek]);
+  saveJSON(CURRENT_WEEK_KEY, today);
+  return [starterWeek];
+}
+
+function fixWeek(week) {
+  if (!week.id) week.id = week.startDate || todayISO();
+  if (!week.startDate) week.startDate = week.id;
+  if (!Array.isArray(week.slots)) week.slots = emptySlots();
+  while (week.slots.length < 7) week.slots.push({ mealName: '', ingredients: [], notes: '' });
+  week.slots = week.slots.slice(0, 7).map(slot => ({
+    mealName: slot.mealName || '',
+    ingredients: Array.isArray(slot.ingredients) ? slot.ingredients : [],
+    notes: slot.notes || ''
+  }));
+}
+
+function saveWeeks() {
+  weeks.forEach(fixWeek);
+  weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  saveJSON(WEEKS_KEY, weeks);
+  saveJSON(CURRENT_WEEK_KEY, currentWeekId);
+  renderStorageSummary();
+}
+
+function loadCurrentWeekId() {
+  const saved = localStorage.getItem(CURRENT_WEEK_KEY);
+  if (saved && weeks.find(week => week.id === saved)) return saved;
+  return weeks[0].id;
+}
+
+function getCurrentWeek() {
+  let week = weeks.find(item => item.id === currentWeekId);
+  if (!week) {
+    week = weeks[0];
+    currentWeekId = week.id;
+  }
+  return week;
+}
+
+function getCurrentSlots() {
+  return getCurrentWeek().slots;
+}
+
+function todayISO() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return dateToISO(d);
+}
+
+function makeDate(iso) {
+  const parts = String(iso).split('-').map(Number);
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function dateToISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+function addDaysISO(iso, days) {
+  const d = makeDate(iso);
+  d.setDate(d.getDate() + days);
+  return dateToISO(d);
+}
+
+function formatDateShort(iso) {
+  const d = makeDate(iso);
+  const day = d.getDate();
+  const month = d.getMonth() + 1;
+  const year = String(d.getFullYear()).slice(-2);
+  return day + '/' + month + '/' + year;
+}
+
+function weekLabel(week) {
+  return formatDateShort(week.startDate) + ' - ' + formatDateShort(addDaysISO(week.startDate, 6));
+}
+
+function normaliseName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function splitIngredients(text) {
+  return String(text || '')
+    .split(/[\n,]/)
+    .map(item => item.trim())
+    .filter(Boolean)
+    .filter((item, index, array) => array.findIndex(x => x.toLowerCase() === item.toLowerCase()) === index);
+}
+
+function findMeal(name) {
+  const target = normaliseName(name);
+  return meals.find(meal => normaliseName(meal.name) === target);
+}
+
+function renderMealBank(selectedName) {
+  const select = document.getElementById('mealSelect');
+  select.innerHTML = '';
+
+  meals.sort((a, b) => a.name.localeCompare(b.name));
+
+  meals.forEach(meal => {
+    const option = document.createElement('option');
+    option.value = meal.name;
+    option.textContent = meal.name;
+    select.appendChild(option);
+  });
+
+  document.getElementById('mealCount').textContent = meals.length + ' meals in the bank.';
+
+  if (selectedName && findMeal(selectedName)) {
+    select.value = selectedName;
+  }
+
+  loadSelectedMealIntoForm();
+  renderFoodStore();
+  renderPlanner();
+}
+
+function loadSelectedMealIntoForm() {
+  const selected = document.getElementById('mealSelect').value;
+  const meal = findMeal(selected);
+
+  if (!meal) {
+    document.getElementById('mealName').value = '';
+    document.getElementById('mealIngredients').value = '';
+    return;
+  }
+
+  document.getElementById('mealName').value = meal.name;
+  document.getElementById('mealIngredients').value = meal.ingredients.join('\n');
+}
+
+function saveMealFromForm() {
+  const name = document.getElementById('mealName').value.trim().replace(/\s+/g, ' ');
+  const ingredients = splitIngredients(document.getElementById('mealIngredients').value);
+
+  if (!name) {
+    setBankMessage('Enter a meal name first.');
+    return;
+  }
+  if (ingredients.length === 0) {
+    setBankMessage('Enter at least one ingredient.');
+    return;
+  }
+
+  const existing = findMeal(name);
+  if (existing) {
+    existing.name = name;
+    existing.ingredients = ingredients;
+    setBankMessage('Updated: ' + name);
+  } else {
+    meals.push({ name, ingredients });
+    setBankMessage('Added: ' + name);
+  }
+
+  saveMeals();
+  refreshAllWeekIngredients();
+  renderMealBank(name);
+}
+
+function deleteSelectedMeal() {
+  const selected = document.getElementById('mealSelect').value;
+  if (!selected) return;
+
+  if (!confirm('Delete "' + selected + '" from the Meal Bank?')) return;
+
+  meals = meals.filter(meal => normaliseName(meal.name) !== normaliseName(selected));
+
+  weeks.forEach(week => {
+    week.slots.forEach(slot => {
+      if (normaliseName(slot.mealName) === normaliseName(selected)) {
+        slot.mealName = '';
+        slot.ingredients = [];
+      }
+    });
+  });
+
+  saveMeals();
+  saveWeeks();
+  renderMealBank();
+  setBankMessage('Deleted: ' + selected);
+}
+
+function newBlankMeal() {
+  document.getElementById('mealSelect').value = '';
+  document.getElementById('mealName').value = '';
+  document.getElementById('mealIngredients').value = '';
+  setBankMessage('Blank meal ready.');
+}
+
+function resetMeals() {
+  if (!confirm('Reset the Meal Bank to the starter list? Your meal edits will be replaced.')) return;
+  meals = clone(STARTER_MEALS);
+  saveMeals();
+  refreshAllWeekIngredients();
+  renderMealBank();
+  setBankMessage('Meal Bank reset.');
+}
+
+function refreshAllWeekIngredients() {
+  weeks.forEach(week => {
+    week.slots.forEach(slot => {
+      if (!slot.mealName) return;
+      const meal = findMeal(slot.mealName);
+      slot.ingredients = meal ? clone(meal.ingredients) : [];
+    });
+  });
+  saveWeeks();
+}
+
+function renderWeekChooser() {
+  const select = document.getElementById('weekSelect');
+  select.innerHTML = '';
+
+  weeks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  weeks.forEach(week => {
+    const option = document.createElement('option');
+    option.value = week.id;
+    option.textContent = weekLabel(week);
+    select.appendChild(option);
+  });
+
+  select.value = currentWeekId;
+  document.getElementById('newWeekStartDate').value = getCurrentWeek().startDate;
+}
+
+function chooseWeek() {
+  currentWeekId = document.getElementById('weekSelect').value;
+  saveWeeks();
+  renderPlanner();
+}
+
+function createOrChooseWeek() {
+  const startDate = document.getElementById('newWeekStartDate').value;
+  if (!startDate) {
+    setWeekMessage('Choose a start date first.');
+    return;
+  }
+
+  let week = weeks.find(item => item.startDate === startDate);
+  if (!week) {
+    week = { id: startDate, startDate, slots: emptySlots() };
+    weeks.push(week);
+    setWeekMessage('Created week: ' + weekLabel(week));
+  } else {
+    setWeekMessage('Chosen week: ' + weekLabel(week));
+  }
+
+  currentWeekId = week.id;
+  saveWeeks();
+  renderPlanner();
+}
+
+function deleteCurrentWeek() {
+  if (weeks.length <= 1) {
+    setWeekMessage('You must keep at least one week.');
+    return;
+  }
+
+  const week = getCurrentWeek();
+  if (!confirm('Delete week ' + weekLabel(week) + '?')) return;
+
+  weeks = weeks.filter(item => item.id !== week.id);
+  currentWeekId = weeks[0].id;
+  saveWeeks();
+  renderPlanner();
+  setWeekMessage('Week deleted.');
+}
+
+function renderPlanner() {
+  renderWeekChooser();
+
+  const week = getCurrentWeek();
+  const planner = getCurrentSlots();
+  document.getElementById('plannerTitle').textContent = 'Planner: ' + weekLabel(week);
+
+  const container = document.getElementById('plannerSlots');
+  container.innerHTML = '';
+
+  for (let i = 0; i < 7; i++) {
+    const slot = planner[i] || { mealName: '', ingredients: [], notes: '' };
+    const div = document.createElement('div');
+    div.className = 'slot';
+
+    const title = document.createElement('h3');
+    title.textContent = 'Slot ' + (i + 1) + ' - ' + formatDateShort(addDaysISO(week.startDate, i));
+    div.appendChild(title);
+
+    const select = document.createElement('select');
+
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '-- choose meal --';
+    select.appendChild(blank);
+
+    meals.forEach(meal => {
+      const option = document.createElement('option');
+      option.value = meal.name;
+      option.textContent = meal.name;
+      select.appendChild(option);
+    });
+
+    select.value = slot.mealName || '';
+    select.addEventListener('change', () => {
+      const meal = findMeal(select.value);
+      planner[i] = meal ? { mealName: meal.name, ingredients: clone(meal.ingredients), notes: slot.notes || '' } : { mealName: '', ingredients: [], notes: slot.notes || '' };
+      saveWeeks();
+      renderPlanner();
+    });
+
+    div.appendChild(select);
+
+    const notesLabel = document.createElement('p');
+    notesLabel.innerHTML = '<strong>Notes:</strong>';
+    div.appendChild(notesLabel);
+
+    const notesInput = document.createElement('input');
+    notesInput.className = 'notesInput';
+    notesInput.placeholder = 'Notes';
+    notesInput.value = slot.notes || '';
+    notesInput.addEventListener('input', () => {
+      planner[i].notes = notesInput.value;
+      saveWeeks();
+      renderPlannerSummary();
+    });
+    div.appendChild(notesInput);
+
+    const ingredientsTitle = document.createElement('p');
+    ingredientsTitle.innerHTML = '<strong>Imported ingredients:</strong>';
+    div.appendChild(ingredientsTitle);
+
+    const addMissingButton = document.createElement('button');
+    addMissingButton.textContent = 'Add missing to shopping list';
+    addMissingButton.disabled = !(slot.ingredients && slot.ingredients.some(ingredient => !foodStoreHas(ingredient)));
+    addMissingButton.addEventListener('click', () => addMissingForSlot(i));
+    div.appendChild(addMissingButton);
+
+    const list = document.createElement('div');
+    if (slot.ingredients && slot.ingredients.length) {
+      slot.ingredients.forEach(ingredient => {
+        const inStore = foodStoreHas(ingredient);
+        const inShopping = shoppingListHas(ingredient);
+        const line = document.createElement('div');
+        line.className = 'ingredientLine';
+        if (inShopping && !inStore) line.className += ' onShoppingList';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = inStore;
+        if (inShopping && !inStore) checkbox.className = 'shoppingBox';
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) {
+            addFoodStoreItem(ingredient);
+          } else {
+            removeFoodStoreItem(ingredient);
+          }
+          renderFoodStore();
+          renderPlanner();
+        });
+        line.appendChild(checkbox);
+
+        const label = document.createElement('span');
+        let status = inStore ? ' - in store' : ' - missing';
+        if (inShopping && !inStore) status += ' - on shopping list';
+        label.textContent = ' ' + ingredient + status;
+        if (!inStore && !inShopping) label.className = 'missing';
+        line.appendChild(label);
+
+        list.appendChild(line);
+      });
+    } else {
+      const empty = document.createElement('p');
+      empty.textContent = 'No meal selected';
+      list.appendChild(empty);
+    }
+    div.appendChild(list);
+
+    container.appendChild(div);
+  }
+
+  renderPlannerSummary();
+}
+
+function renderPlannerSummary() {
+  const week = getCurrentWeek();
+  const planner = getCurrentSlots();
+  const lines = planner.map((slot, index) => {
+    const slotDate = formatDateShort(addDaysISO(week.startDate, index));
+    const noteText = slot.notes ? ' Notes: ' + slot.notes : '';
+    if (!slot.mealName) return slotDate + ': empty' + noteText;
+    return slotDate + ': ' + slot.mealName + ' - ' + slot.ingredients.join(', ') + noteText;
+  });
+  document.getElementById('plannerSummary').textContent = lines.join('\n');
+}
+
+function clearPlanner() {
+  if (!confirm('Clear all 7 planner slots for this week?')) return;
+  getCurrentWeek().slots = emptySlots();
+  saveWeeks();
+  renderPlanner();
+}
+
+function buildBackupObject() {
+  return {
+    app: APP_NAME,
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    meals,
+    weeks,
+    currentWeekId,
+    foodStore,
+    shoppingList
+  };
+}
+
+function exportBackup() {
+  const backup = buildBackupObject();
+  const json = JSON.stringify(backup, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = 'dinner-dude-backup-' + date + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  setBackupMessage('Backup exported.');
+}
+
+function importBackup() {
+  const input = document.getElementById('importBackupInput');
+  const file = input.files && input.files[0];
+  if (!file) {
+    setBackupMessage('Choose a backup file first.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function() {
+    const data = safeParse(reader.result, null);
+    if (!data || !Array.isArray(data.meals) || !Array.isArray(data.weeks)) {
+      setBackupMessage('That does not look like a Dinner Dude backup.');
+      return;
+    }
+    if (!confirm('Import backup? This will replace Dinner Dude data in this browser.')) return;
+
+    meals = data.meals;
+    weeks = data.weeks;
+    weeks.forEach(fixWeek);
+    currentWeekId = data.currentWeekId && weeks.find(w => w.id === data.currentWeekId) ? data.currentWeekId : weeks[0].id;
+    foodStore = cleanFoodStore(data.foodStore || []);
+    shoppingList = cleanShoppingList(data.shoppingList || []);
+
+    saveJSON(MEALS_KEY, meals);
+    saveJSON(WEEKS_KEY, weeks);
+    saveJSON(CURRENT_WEEK_KEY, currentWeekId);
+    saveJSON(FOOD_STORE_KEY, foodStore);
+    saveJSON(SHOPPING_LIST_KEY, shoppingList);
+    localStorage.setItem(STORAGE_VERSION_KEY, APP_VERSION);
+
+    setBackupMessage('Backup imported.');
+    renderMealBank();
+    renderFoodStore();
+    renderShoppingList();
+    renderPlanner();
+    renderStorageSummary();
+  };
+  reader.readAsText(file);
+}
+
+function wipeDinnerDudeData() {
+  if (!confirm('Wipe all Dinner Dude data on this browser? Export a backup first if you need it.')) return;
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
+  });
+  setBackupMessage('Dinner Dude data wiped. Reloading starter data.');
+  meals = loadMeals();
+  weeks = loadWeeks();
+  currentWeekId = loadCurrentWeekId();
+  foodStore = loadFoodStore();
+  shoppingList = loadShoppingList();
+  renderMealBank();
+  renderFoodStore();
+  renderShoppingList();
+  renderPlanner();
+  renderStorageSummary();
+}
+
+function storageBytes() {
+  let total = 0;
+  Object.keys(localStorage).forEach(key => {
+    if (key.startsWith(STORAGE_PREFIX)) total += key.length + localStorage.getItem(key).length;
+  });
+  return total;
+}
+
+function renderStorageSummary() {
+  const el = document.getElementById('storageSummary');
+  if (!el) return;
+  const lines = [
+    'App: ' + APP_NAME,
+    'Version: ' + APP_VERSION,
+    'Storage keys prefix: ' + STORAGE_PREFIX,
+    'Meals: ' + (meals ? meals.length : 0),
+    'Weeks saved: ' + (weeks ? weeks.length : 0),
+    'Food Store items: ' + (foodStore ? foodStore.length : 0),
+    'Shopping List items: ' + (shoppingList ? shoppingList.length : 0),
+    'Approx localStorage used by Dinner Dude: ' + storageBytes() + ' characters'
+  ];
+  el.textContent = lines.join('\n');
+}
+
+function setBankMessage(message) { document.getElementById('bankMessage').textContent = message; }
+function setWeekMessage(message) { document.getElementById('weekMessage').textContent = message; }
+function setStoreMessage(message) { document.getElementById('storeMessage').textContent = message; }
+function setShoppingMessage(message) { document.getElementById('shoppingMessage').textContent = message; }
+function setBackupMessage(message) { document.getElementById('backupMessage').textContent = message; }
+
+function bindEvents() {
+  document.getElementById('mealSelect').addEventListener('change', loadSelectedMealIntoForm);
+  document.getElementById('saveMealButton').addEventListener('click', saveMealFromForm);
+  document.getElementById('newMealButton').addEventListener('click', newBlankMeal);
+  document.getElementById('deleteMealButton').addEventListener('click', deleteSelectedMeal);
+  document.getElementById('resetMealsButton').addEventListener('click', resetMeals);
+  document.getElementById('weekSelect').addEventListener('change', chooseWeek);
+  document.getElementById('createWeekButton').addEventListener('click', createOrChooseWeek);
+  document.getElementById('deleteWeekButton').addEventListener('click', deleteCurrentWeek);
+  document.getElementById('clearPlannerButton').addEventListener('click', clearPlanner);
+  document.getElementById('addStoreItemButton').addEventListener('click', addFoodStoreFromInput);
+  document.getElementById('randomStoreButton').addEventListener('click', randomiseFoodStore);
+  document.getElementById('clearStoreButton').addEventListener('click', clearFoodStore);
+  document.getElementById('storeInput').addEventListener('keydown', event => { if (event.key === 'Enter') addFoodStoreFromInput(); });
+  document.getElementById('addShoppingItemButton').addEventListener('click', addShoppingFromInput);
+  document.getElementById('clearShoppingButton').addEventListener('click', clearShoppingList);
+  document.getElementById('printShoppingButton').addEventListener('click', printShoppingList);
+  document.getElementById('shareShoppingButton').addEventListener('click', shareShoppingList);
+  document.getElementById('whatsappShoppingButton').addEventListener('click', whatsappShoppingList);
+  document.getElementById('smsShoppingButton').addEventListener('click', smsShoppingList);
+  document.getElementById('exportBackupButton').addEventListener('click', exportBackup);
+  document.getElementById('importBackupButton').addEventListener('click', importBackup);
+  document.getElementById('wipeDinnerDudeButton').addEventListener('click', wipeDinnerDudeData);
+  document.getElementById('refreshStorageButton').addEventListener('click', renderStorageSummary);
+}
+
+boot();
+</script>
+</body>
+</html>
